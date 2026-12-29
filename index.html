@@ -3133,6 +3133,8 @@ const gada=(()=>{
  const owns=()=>scene.startsWith('gada');
  const combat=()=>scene===FIGHT;
  const story=()=>scene===OATH||scene===URU;
+ const chestTear=5.32,kneeStrike=2.96;
+ const songCue=()=>scene===OATH?chestTear:kneeStrike;
  const cast=[
   {name:'Bhima',metal:'#ffc548',robe:'#dd401c',dark:'#671314',trim:'#17bdc2',skin:['#4c1621','#a94225','#ed9150','#ffe2a0']},
   {name:'Dushasana',metal:'#b4bac8',robe:'#a30f31',dark:'#31112a',trim:'#ff3832',skin:['#2a1423','#743433','#c26a4d','#ffbd76']},
@@ -3182,6 +3184,14 @@ const gada=(()=>{
  }
  function leave(next){
   clear();
+  // Keep one recording through the ending and victory, even on an early skip.
+  if(story()&&next===WON&&game.cut<songCue())beginSong();
+  if(songSession){
+   if(next===PAUSE||next===GUIDE||next===OATH||next===URU){
+    songSession.paused=next===PAUSE||next===GUIDE;
+    syncSong()
+   }else if(next!==WON)endRecital()
+  }
   if(next!==SELECT)preview=null;
   if(!next.startsWith('gada')||next===SELECT)game=null
  }
@@ -3206,7 +3216,9 @@ const gada=(()=>{
    cue:-1,reminder:false,notice:'',noticeTime:0,particles:[],marks:[],wave:null,
    carry:null,shake:0,kick:0,flash:0,cam:0,zoom:touch?1.09:1.22,drum:0,beat:0,cut:0,
    bg:preview?.[id]||arena(id),landed:0,parries:0};
-  change(FIGHT);audioEngine.open();sound('warhorn');voice.textContent='Bhima versus '+cast[id].name+'. H opens the move guide.'
+  change(FIGHT);audioEngine.open();
+  if(!muted)prepareSong();
+  sound('warhorn');voice.textContent='Bhima versus '+cast[id].name+'. H opens the move guide.'
  }
  function say(text,seconds=1.1){
   game.notice=text;game.noticeTime=seconds;voice.textContent=text
@@ -4261,10 +4273,11 @@ const gada=(()=>{
  // Authored timelines. Character poses, camera and sound markers share one
  // clock, so skipping, pausing or changing the frame rate never replays a hit.
  function cutTick(dt){
-  const g=game,oath=scene===OATH,t=g.cut;
+  const g=game,oath=scene===OATH,t=g.cut,cue=songCue();
   const marks=oath?
-   [[.52,'swish'],[1.12,'fracture'],[2.46,'earth'],[3.12,'thunder'],[4.01,'iron'],[5.32,'fracture'],[6.68,'chant'],[8.67,'drum'],[10.32,'thunder'],[11.62,'chant'],[13.5,'flute'],[15.78,'chime'],[17.24,'win']]:
-   [[.48,'drum'],[1.1,'swish'],[2,'warhorn'],[2.56,'swish'],[2.96,'fracture'],[4.94,'earth'],[5.12,'thunder'],[6.15,'iron'],[7.52,'flute'],[9,'win']];
+   [[.52,'swish'],[1.12,'fracture'],[2.46,'earth'],[3.12,'thunder'],[4.01,'iron'],[chestTear,'fracture'],[6.68,'chant'],[8.67,'drum'],[10.32,'thunder'],[11.62,'chant'],[13.5,'flute'],[15.78,'chime'],[17.24,'win']]:
+   [[.48,'drum'],[1.1,'swish'],[2,'warhorn'],[2.56,'swish'],[kneeStrike,'fracture'],[4.94,'earth'],[5.12,'thunder'],[6.15,'iron'],[7.52,'flute'],[9,'win']];
+  if(t<cue&&t+dt>=cue)beginSong();
   for(const [k,fx] of marks)if(t<k&&t+dt>=k)sound(fx);
   if(floor(t*2)!==floor((t+dt)*2)&&t<(oath?9:5))sound('drum');
   g.cut+=dt;
@@ -4275,7 +4288,7 @@ const gada=(()=>{
    const x=((i*441+t*35)%(W+550))-270;
    oval(x,12+62*cos(i*4+t*.5),260,105,'#210e2682')
   }
-  for(const k of [1.12,3.12,5.32,10.32]){
+  for(const k of [1.12,3.12,chestTear,10.32]){
    const s=t-k;
    if(s>=0&&s<.29){
     c.save();c.globalAlpha=1-s/.29;box(0,0,W,H,'#eb102449');
@@ -4358,7 +4371,7 @@ const gada=(()=>{
   stageArt(g.bg,1,t,0,fy);storm(t);
   const fade=ease(t,2.1,4.9);
   box(0,0,W,H,'rgba(23,5,19,'+(.23+.36*fade)+')');
-  const strike=t-1.12,tear=t-5.32;
+  const strike=t-1.12,tear=t-chestTear;
   const shake=18*(exp(-abs(strike)*7)+exp(-abs(tear)*5));
   const scale=min(W/1035,1.42)*(1+.18*ease(t,2.5,5.1)-.13*ease(t,8.8,10.2));
   set(m+shake*sin(t*146),fy+shake*cos(t*135),scale);
@@ -4414,7 +4427,7 @@ const gada=(()=>{
   if(curtain){c.save();c.globalAlpha=curtain;box(0,0,W,H,dark);c.restore()}
  }
  function uruScene(t){
-  const m=W/2,fy=702,hit=t-2.96,fall=ease(t,3.16,4.94),air=ease(t,.62,2.75)-fall;
+  const m=W/2,fy=702,hit=t-kneeStrike,fall=ease(t,3.16,4.94),air=ease(t,.62,2.75)-fall;
   stageArt(game.bg,2,t,0,fy);
   box(0,0,W,H,'#1a0c282e');
   const shake=19*exp(-abs(hit)*5)+11*exp(-abs(t-4.94)*7);
